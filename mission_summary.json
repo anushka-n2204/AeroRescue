@@ -1,0 +1,48 @@
+{
+  "mission_status": "SUCCESS",
+  "steps_executed": 206,
+  "victim_located": true,
+  "drone_final_telemetry": {
+    "latitude": 37.7757004558854,
+    "longitude": -122.41836196196292,
+    "altitude_m": 35.0,
+    "battery_pct": 94.84999999999883
+  },
+  "incidents": [
+    {
+      "alert_id": "SAR-INCIDENT-6A8D85EC",
+      "timestamp": 1796044151.970481,
+      "target_coordinates": {
+        "latitude": 37.775505,
+        "longitude": -122.418782,
+        "accuracy_radius_m": 2.2
+      },
+      "situation_report": {
+        "human_verified": true,
+        "confidence": 0.98,
+        "posture": "sitting",
+        "clothing_and_gear": "red/orange outerwear",
+        "environmental_hazards": [
+          "Restricted mobility",
+          "Cold ground contact"
+        ],
+        "urgency_level": "HIGH",
+        "recommended_rescue_gear": [
+          "First aid kit",
+          "GPS beacon",
+          "Hydration kit",
+          "Thermal foil wrap"
+        ],
+        "dispatch_summary": "URGENT: Missing person detected. Posture: SITTING. Wearing red/orange outerwear [Thermal signature: 36.6\u00b0C]. Urgency: HIGH.",
+        "thermal_temp_c": 36.6
+      },
+      "drone_status": {
+        "drone_id": "SAR-UAV-01",
+        "drone_lat": 37.7757004558854,
+        "drone_lon": -122.41836196196292,
+        "altitude_m": 35.0,
+        "battery_pct": 94.84999999999883
+      }
+    }
+  ]
+}

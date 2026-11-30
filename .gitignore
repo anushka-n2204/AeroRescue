@@ -1,0 +1,20 @@
+# Secrets and Credentials (NEVER COMMIT TO GITHUB)
+.env
+*.env
+.env.*
+
+# Python Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Bytecode and Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Operating System
+.DS_Store
+Thumbs.db

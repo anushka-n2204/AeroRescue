@@ -1,0 +1,59 @@
+drone:
+  id: "SAR-UAV-01"
+  model: "Autonomous Search & Rescue Scout"
+  cruise_speed_mps: 8.0
+  max_speed_mps: 15.0
+  default_altitude_m: 35.0   # AGL (Above Ground Level)
+  battery_capacity_minutes: 45
+  min_return_home_battery_pct: 20.0
+
+camera:
+  fov_horizontal_deg: 72.0
+  fov_vertical_deg: 54.0
+  resolution_width: 1920
+  resolution_height: 1080
+  gimbal_pitch_deg: -60.0    # Look-down angle: -90 is nadir, -60 is forward-down
+
+thermal:
+  resolution_width: 640
+  resolution_height: 512
+  temp_min_celsius: 31.0     # Minimum temperature threshold for human body signature
+  temp_max_celsius: 40.0
+  fusion_blend_weight: 0.45  # Thermal overlay opacity on RGB
+
+perception:
+  confidence_threshold: 0.45
+  nms_iou_threshold: 0.45
+  target_classes:
+    - "person"
+    - "human"
+    - "backpack"
+    - "clothing"
+    - "tent"
+    - "vehicle"
+  vlm:
+    provider: "auto"          # 'auto' uses Gemini if GEMINI_API_KEY is found, otherwise 100% offline local VLM
+    model_name: "gemini-2.5-flash"
+    verify_detections: true
+    generate_sitrep: true
+
+navigation:
+  search_pattern: "boustrophedon"  # 'boustrophedon', 'expanding_square', 'spiral'
+  track_spacing_overlap_pct: 20.0
+  grid_cell_size_m: 10.0
+  home_location:
+    latitude: 37.7749
+    longitude: -122.4194
+    altitude_m: 120.0
+
+obstacle_avoidance:
+  safety_distance_m: 5.0
+  influence_radius_m: 15.0
+  repulsion_gain: 20.0
+  attraction_gain: 1.5
+  max_climb_rate_mps: 3.0
+
+telemetry:
+  broadcast_rate_hz: 5
+  gcs_host: "0.0.0.0"
+  gcs_port: 8080

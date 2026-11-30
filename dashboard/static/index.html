@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autonomous SAR Drone Tactical Command Center</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0e17;
+      --card-bg: #111827;
+      --card-border: #1f293d;
+      --accent-cyan: #06b6d4;
+      --accent-green: #10b981;
+      --accent-orange: #f59e0b;
+      --accent-red: #ef4444;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #0f172a;
+      border-bottom: 1px solid var(--card-border);
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 1000;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge-radar {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.2); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .title-h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.5px; }
+    .status-tags { display: flex; gap: 15px; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+    .tag { padding: 4px 10px; border-radius: 6px; background: #1e293b; border: 1px solid #334155; }
+    .tag.alert-active { background: rgba(239, 68, 68, 0.2); border-color: var(--accent-red); color: #fca5a5; }
+
+    /* Main Container */
+    .dashboard-container {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 55px);
+      position: relative;
+    }
+
+    #map {
+      flex: 1;
+      height: 100%;
+      background: #090d16;
+    }
+
+    /* Side HUD Panel */
+    .hud-panel {
+      width: 480px;
+      background: rgba(17, 24, 39, 0.95);
+      backdrop-filter: blur(8px);
+      border-left: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      overflow-y: auto;
+    }
+
+    .section-card {
+      padding: 16px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .section-header {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Telemetry Grid */
+    .telem-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .telem-tile {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .telem-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 4px;
+    }
+    .telem-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+
+    /* Video HUD */
+    .video-viewport {
+      width: 100%;
+      height: 220px;
+      background: #030712;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .crosshair-reticle {
+      position: absolute;
+      width: 40px; height: 40px;
+      border: 1px dashed rgba(6, 182, 212, 0.7);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .hud-overlay-text {
+      position: absolute;
+      top: 8px; left: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #38bdf8;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+    }
+    .thermal-tag {
+      position: absolute;
+      top: 8px; right: 10px;
+      background: rgba(239, 68, 68, 0.8);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    /* AI SitRep Card */
+    .sitrep-box {
+      background: #0f172a;
+      border: 1px solid #22c55e;
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 8px;
+    }
+    .sitrep-box.critical {
+      border-color: var(--accent-red);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .urgency-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .urgency-CRITICAL { background: var(--accent-red); color: #fff; }
+    .urgency-HIGH { background: var(--accent-orange); color: #fff; }
+
+    .sitrep-row { margin-top: 8px; font-size: 13px; line-height: 1.4; }
+    .sitrep-lbl { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+    .dispatch-msg {
+      background: rgba(0,0,0,0.3);
+      padding: 8px;
+      border-radius: 4px;
+      font-style: italic;
+      margin-top: 8px;
+      font-size: 12px;
+      border-left: 3px solid var(--accent-cyan);
+    }
+
+    /* Query Box */
+    .search-input-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .search-input {
+      flex: 1;
+      background: #0b1120;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .btn-action {
+      background: var(--accent-cyan);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      color: #0b1120;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      transition: opacity 0.2s;
+    }
+    .btn-action:hover { opacity: 0.9; }
+    .btn-dispatch {
+      background: var(--accent-green);
+      color: #fff;
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+    }
+
+    /* Leaflet custom styling */
+    .leaflet-popup-content-wrapper {
+      background: #111827 !important;
+      color: #f3f4f6 !important;
+      border: 1px solid #374151 !important;
+      border-radius: 8px !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+    .leaflet-popup-tip { background: #111827 !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="badge-radar"></div>
+    <div class="title-h1">SAR AI-DRONE COMMAND CENTER</div>
+    <div style="font-size: 12px; color: var(--text-muted);">| UAV: SAR-UAV-01 (AUTONOMOUS)</div>
+  </div>
+  <div class="status-tags">
+    <div class="tag" id="tag-mode">MODE: STANDBY</div>
+    <div class="tag" id="tag-battery">BATT: 100%</div>
+    <div class="tag" id="tag-obstacle">AVOIDANCE: CLEAR</div>
+    <div class="tag alert-active" id="tag-targets">PERSONS LOCATED: 0</div>
+  </div>
+</header>
+
+<div class="dashboard-container">
+  <!-- Tactical Map -->
+  <div id="map"></div>
+
+  <!-- Real-Time HUD Panel -->
+  <div class="hud-panel">
+    
+    <!-- Video / Optical & Thermal HUD -->
+    <div class="section-card">
+      <div class="section-header">
+        <span>Dual-Spectral Camera Stream (Fused)</span>
+        <span style="color: var(--accent-green); font-size: 10px;">LIVE 24 FPS</span>
+      </div>
+      <div class="video-viewport" id="viewport">
+        <canvas id="cameraCanvas" width="440" height="220"></canvas>
+        <div class="hud-overlay-text" id="hudCamInfo">RGB+LWIR FUSION | FOV 72° | PITCH -60°</div>
+        <div class="thermal-tag" id="hudThermalTag">FLIR HEAT GAIN: ACTIVE</div>
+        <div class="crosshair-reticle"></div>
+      </div>
+    </div>
+
+    <!-- Live Telemetry -->
+    <div class="section-card">
+      <div class="section-header">Drone Flight Dynamics</div>
+      <div class="telem-grid">
+        <div class="telem-tile">
+          <div class="telem-lbl">Altitude AGL</div>
+          <div class="telem-val" id="val-alt">35.0 m</div>
+        </div>
+        <div class="telem-tile">
+          <div class="telem-lbl">Speed</div>
+          <div class="telem-val" id="val-speed">8.0 m/s</div>
+        </div>
+        <div class="telem-tile">
+          <div class="telem-lbl">Heading</div>
+          <div class="telem-val" id="val-heading">045°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Generative AI Incident Assessment -->
+    <div class="section-card">
+      <div class="section-header">
+        <span>Latest Generative AI SitRep</span>
+        <span id="sitrep-time" style="font-size: 10px; color: var(--text-muted);">--</span>
+      </div>
+      <div id="sitrep-container">
+        <div style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px 0;">
+          No human targets spotted yet. Scanning search perimeter...
+        </div>
+      </div>
+    </div>
+
+    <!-- Zero-Shot Clue Query -->
+    <div class="section-card">
+      <div class="section-header">Generative AI Zero-Shot Target Query</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+        Define descriptive features for the onboard multimodal VLM:
+      </div>
+      <div class="search-input-group">
+        <input type="text" id="inputQuery" class="search-input" value="Missing hiker in bright orange parka" />
+        <button class="btn-action" onclick="updateSearchQuery()">Set Target</button>
+      </div>
+    </div>
+
+    <!-- Active Discovered Targets List -->
+    <div class="section-card" style="flex: 1;">
+      <div class="section-header">Verified Missing Persons Log</div>
+      <div id="incidents-list" style="font-size: 13px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="color: var(--text-muted);">Awaiting detections...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Initialize Tactical Leaflet Map
+  const map = L.map('map', { zoomControl: true }).setView([37.7765, -122.4167], 16);
+  
+  // Base tile layers (100% Free, NO API keys needed)
+  const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri &mdash; Aerial Reconnaissance'
+  });
+
+  const osmStreet = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  });
+
+  // Default to High-Res Satellite Recon (ideal for forest/mountain Search and Rescue)
+  esriSatellite.addTo(map);
+
+  // Layer control for switching
+  L.control.layers({
+    "🛰️ Satellite Recon (Aerial)": esriSatellite,
+    "🗺️ Standard Street & Topo": osmStreet
+  }, null, { position: 'topright' }).addTo(map);
+
+  let droneMarker = null;
+  let breadcrumbLine = L.polyline([], { color: '#06b6d4', weight: 3, opacity: 0.8, dashArray: '4, 6' }).addTo(map);
+  let sweepPathLine = L.polyline([], { color: '#475569', weight: 2, opacity: 0.5 }).addTo(map);
+  let polygonLayer = null;
+  let targetMarkers = [];
+  let obstacleCircles = [];
+  let heatmapCircles = [];
+  let activeIncidents = [];
+
+  // Custom drone icon with rotating SVG
+  function createDroneIcon(headingDeg) {
+    return L.divIcon({
+      className: 'drone-icon-wrap',
+      html: `
+        <div style="transform: rotate(${headingDeg}deg); transition: transform 0.2s ease; width: 32px; height: 32px; display:flex; align-items:center; justify-content:center;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <polygon points="12,2 22,21 12,17 2,21" fill="#06b6d4" stroke="#ffffff" stroke-width="1.5"/>
+            <circle cx="12" cy="11" r="3" fill="#ef4444" />
+          </svg>
+        </div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+  }
+
+  // Draw animated canvas video HUD
+  const canvas = document.getElementById('cameraCanvas');
+  const ctx = canvas.getContext('2d');
+  let frameTicker = 0;
+
+  function renderSimulatedCameraHUD(detectionActive = false, cand = null) {
+    frameTicker++;
+    ctx.fillStyle = '#1e3a1e';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Simulated terrain tree noise
+    for (let i = 0; i < 40; i++) {
+      const tx = (i * 37 + frameTicker * 2) % canvas.width;
+      const ty = (i * 29) % canvas.height;
+      ctx.fillStyle = '#142914';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 8 + (i % 6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (detectionActive && cand) {
+      // Draw detection bounding box
+      const bx = 180, by = 80, bw = 70, bh = 60;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      // Thermal hotspot glow
+      const grad = ctx.createRadialGradient(bx + 35, by + 30, 5, bx + 35, by + 30, 45);
+      grad.addColorStop(0, 'rgba(255, 69, 0, 0.85)');
+      grad.addColorStop(1, 'rgba(255, 215, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx + 35, by + 30, 40, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Detection Tag
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(bx, by - 18, 140, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`HUMAN TARGET (${cand.confidence || 0.94})`, bx + 4, by - 5);
+      ctx.fillStyle = '#ffedd5';
+      ctx.font = '10px monospace';
+      ctx.fillText(`${cand.temp_c || 36.6}°C | ${cand.posture || 'PRONE'}`, bx, by + bh + 14);
+    }
+  }
+
+  // Connect WebSocket for Live Telemetry
+  let ws = null;
+  function connectWebSocket() {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws/telemetry`;
+    ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => console.log("GCS Telemetry Stream connected.");
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'init_bundle') {
+          handleInitBundle(data);
+        } else if (data.type === 'telemetry_update') {
+          handleTelemetryUpdate(data);
+        }
+      } catch (err) {
+        console.error("Telemetry parse error", err);
+      }
+    };
+    ws.onclose = () => {
+      setTimeout(connectWebSocket, 1500);
+    };
+  }
+
+  function handleInitBundle(bundle) {
+    if (bundle.search_polygon && bundle.search_polygon.length > 0) {
+      if (polygonLayer) map.removeLayer(polygonLayer);
+      polygonLayer = L.polygon(bundle.search_polygon, {
+        color: '#06b6d4',
+        weight: 2,
+        fillColor: '#06b6d4',
+        fillOpacity: 0.08
+      }).addTo(map);
+      map.fitBounds(polygonLayer.getBounds(), { padding: [40, 40] });
+    }
+
+    if (bundle.waypoints && bundle.waypoints.length > 0) {
+      const latlngs = bundle.waypoints.map(w => [w.latitude, w.longitude]);
+      sweepPathLine.setLatLngs(latlngs);
+    }
+
+    if (bundle.obstacles) {
+      bundle.obstacles.forEach(obs => {
+        const circle = L.circle([obs.latitude, obs.longitude], {
+          color: '#f59e0b',
+          fillColor: '#f59e0b',
+          fillOpacity: 0.35,
+          radius: obs.radius_m || 10
+        }).addTo(map).bindPopup(`<b>Obstacle:</b> ${obs.name || 'High Terrain/Tree'}`);
+        obstacleCircles.push(circle);
+      });
+    }
+
+    if (bundle.telemetry) {
+      updateTelemetryUI(bundle.telemetry);
+    }
+    if (bundle.incidents) {
+      bundle.incidents.forEach(addIncidentMarker);
+    }
+  }
+
+  function handleTelemetryUpdate(update) {
+    const t = update.telemetry;
+    updateTelemetryUI(t);
+
+    if (update.latest_incidents && update.latest_incidents.length > 0) {
+      update.latest_incidents.forEach(addIncidentMarker);
+      const latest = update.latest_incidents[update.latest_incidents.length - 1];
+      displaySitRepCard(latest);
+      renderSimulatedCameraHUD(true, {
+        confidence: latest.situation_report.confidence,
+        temp_c: latest.situation_report.thermal_temp_c,
+        posture: latest.situation_report.posture
+      });
+    } else {
+      renderSimulatedCameraHUD(false);
+    }
+  }
+
+  function updateTelemetryUI(t) {
+    const lat = t.latitude;
+    const lon = t.longitude;
+    const heading = t.heading_deg || 0;
+
+    if (!droneMarker) {
+      droneMarker = L.marker([lat, lon], { icon: createDroneIcon(heading) }).addTo(map);
+    } else {
+      droneMarker.setLatLng([lat, lon]);
+      droneMarker.setIcon(createDroneIcon(heading));
+    }
+
+    breadcrumbLine.addLatLng([lat, lon]);
+    const trail = breadcrumbLine.getLatLngs();
+    if (trail.length > 300) {
+      trail.shift();
+      breadcrumbLine.setLatLngs(trail);
+    }
+
+    document.getElementById('val-alt').textContent = `${(t.altitude_m || 35).toFixed(1)} m`;
+    document.getElementById('val-speed').textContent = `${(t.speed_mps || 0).toFixed(1)} m/s`;
+    document.getElementById('val-heading').textContent = `${Math.round(heading).toString().padStart(3, '0')}°`;
+    document.getElementById('tag-mode').textContent = `MODE: ${t.flight_mode || 'SEARCH'}`;
+    document.getElementById('tag-battery').textContent = `BATT: ${Math.round(t.battery_pct || 100)}%`;
+
+    const obsTag = document.getElementById('tag-obstacle');
+    if (t.is_avoiding_obstacle) {
+      obsTag.textContent = "AVOIDANCE: ACTIVE";
+      obsTag.style.color = "#f59e0b";
+      obsTag.style.borderColor = "#f59e0b";
+    } else {
+      obsTag.textContent = "AVOIDANCE: CLEAR";
+      obsTag.style.color = "var(--text-main)";
+      obsTag.style.borderColor = "#334155";
+    }
+  }
+
+  function addIncidentMarker(inc) {
+    if (activeIncidents.find(i => i.alert_id === inc.alert_id)) return;
+    activeIncidents.push(inc);
+
+    const coords = [inc.target_coordinates.latitude, inc.target_coordinates.longitude];
+    const marker = L.circleMarker(coords, {
+      color: '#ef4444',
+      fillColor: '#ef4444',
+      fillOpacity: 0.9,
+      radius: 9,
+      weight: 3
+    }).addTo(map);
+
+    marker.bindPopup(`
+      <b style="color:#ef4444;">🚨 ${inc.alert_id}</b><br/>
+      <b>Status:</b> ${inc.situation_report.posture.toUpperCase()}<br/>
+      <b>Urgency:</b> ${inc.situation_report.urgency_level}<br/>
+      <b>Coords:</b> ${coords[0].toFixed(6)}, ${coords[1].toFixed(6)}<br/>
+      <button onclick="dispatchRescue('${inc.alert_id}')" style="margin-top:6px; background:#10b981; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Dispatch Team</button>
+    `);
+    targetMarkers.push(marker);
+
+    document.getElementById('tag-targets').textContent = `PERSONS LOCATED: ${activeIncidents.length}`;
+    updateIncidentList();
+  }
+
+  function displaySitRepCard(inc) {
+    const sitrep = inc.situation_report;
+    const isCrit = sitrep.urgency_level === 'CRITICAL';
+    const container = document.getElementById('sitrep-container');
+
+    container.innerHTML = `
+      <div class="sitrep-box ${isCrit ? 'critical' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:700; color:#fff;">Target ID: ${inc.alert_id}</span>
+          <span class="urgency-badge urgency-${sitrep.urgency_level}">${sitrep.urgency_level}</span>
+        </div>
+        <div class="sitrep-row">
+          <span class="sitrep-lbl">Posture:</span> <b>${sitrep.posture.replace('_', ' ').toUpperCase()}</b>
+        </div>
+        <div class="sitrep-row">
+          <span class="sitrep-lbl">Clothing & Gear:</span> ${sitrep.clothing_and_gear}
+        </div>
+        <div class="sitrep-row">
+          <span class="sitrep-lbl">Hazards:</span> ${sitrep.environmental_hazards.join(', ')}
+        </div>
+        <div class="sitrep-row">
+          <span class="sitrep-lbl">Recommended Gear:</span> ${sitrep.recommended_rescue_gear.join(', ')}
+        </div>
+        <div class="dispatch-msg">"${sitrep.dispatch_summary}"</div>
+        <button class="btn-action btn-dispatch" onclick="dispatchRescue('${inc.alert_id}')">
+          🚑 Dispatch Ground Team to Target GPS
+        </button>
+      </div>
+    `;
+    document.getElementById('sitrep-time').textContent = new Date().toLocaleTimeString();
+  }
+
+  function updateIncidentList() {
+    const listDiv = document.getElementById('incidents-list');
+    listDiv.innerHTML = activeIncidents.map(inc => `
+      <div style="background:#0f172a; border:1px solid #1e293b; padding:8px 10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <b>${inc.alert_id}</b> (${inc.situation_report.posture})<br/>
+          <span style="font-size:11px; color:#9ca3af;">
+            ${inc.target_coordinates.latitude.toFixed(5)}, ${inc.target_coordinates.longitude.toFixed(5)}
+          </span>
+        </div>
+        <span class="urgency-badge urgency-${inc.situation_report.urgency_level}" style="font-size:10px;">
+          ${inc.situation_report.urgency_level}
+        </span>
+      </div>
+    `).join('');
+  }
+
+  async function updateSearchQuery() {
+    const query = document.getElementById('inputQuery').value;
+    await fetch('/api/search_query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    alert(`Updated Zero-Shot VLM Search Query: "${query}"`);
+  }
+
+  async function dispatchRescue(alertId) {
+    await fetch('/api/dispatch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alert_id: alertId, team_name: "SAR Alpha Bravo Team", action: "Rapid Medical Evac" })
+    });
+    alert(`Rescue Team Dispatched to Incident ${alertId}!`);
+  }
+
+  // Initial startup
+  connectWebSocket();
+  setInterval(() => renderSimulatedCameraHUD(false), 200);
+</script>
+
+</body>
+</html>
