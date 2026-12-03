@@ -1,4 +1,4 @@
-# 🚁 AeroRescue AI — Autonomous SAR Drone Simulation & Mission System
+# 🚁 AeroRescue — Autonomous SAR Drone Simulation & Mission System
 
 [![CI](https://github.com/anushka-n2204/AeroRescue-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/anushka-n2204/AeroRescue-AI/actions/workflows/ci.yml)
 
