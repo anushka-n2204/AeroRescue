@@ -1,6 +1,14 @@
-# Autonomous Search and Rescue (SAR) Drone AI System
+# 🚁 AeroRescue AI — Autonomous SAR Drone Simulation & Mission System
 
-An autonomous, AI-driven UAV intelligence system designed to locate missing persons in challenging environments (dense forests, mountainous regions, and disaster zones). It combines multi-spectral perception, multimodal Generative AI for victim situation assessment, real-time 3D obstacle avoidance, Bayesian search optimization, and precision target geo-localization.
+[![CI](https://github.com/anushka-n2204/AeroRescue-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/anushka-n2204/AeroRescue-AI/actions/workflows/ci.yml)
+
+An autonomous Search and Rescue (SAR) UAV mission-planning and perception simulation system. It combines synthetic dual-spectral RGB + thermal perception, multimodal Generative AI situation reporting (with local heuristic fallback), real-time 3D obstacle avoidance, Bayesian search optimization, pixel-to-ground WGS-84 geo-localization, and a live FastAPI + WebSocket Ground Control Station dashboard.
+
+---
+
+## 📸 Ground Control Station Preview
+
+![AeroRescue AI Tactical Ground Control Station](docs/gcs_preview.jpg)
 
 ---
 
@@ -34,17 +42,16 @@ An autonomous, AI-driven UAV intelligence system designed to locate missing pers
 
 ## Directory Structure
 
-```
-~/Desktop/drone/
-├── .venv/                         # Python 3.12 virtual environment
+```text
+AeroRescue-AI/
 ├── config/
 │   └── default_config.yaml        # UAV specs, camera FOV, and algorithm thresholds
 ├── perception/
 │   ├── thermal_fusion.py          # Thermal radiometric to RGB fusion & hotspot extraction
-│   ├── detector.py                # Edge detector for humans, gear, and thermal anomalies
-│   └── vlm_analyst.py             # Generative AI Vision-Language Model (Gemini + Local VLM)
+│   ├── detector.py                # Edge detector for high-vis clothing, gear & thermal anomalies
+│   └── vlm_analyst.py             # Multimodal VLM SitRep analyst (OpenRouter/Gemini + local fallback)
 ├── navigation_planning/
-│   ├── path_planner.py            # Coverage Path Planning (Boustrophedon / Expanding Square)
+│   ├── path_planner.py            # Coverage Path Planning (Boustrophedon / Expanding Square / Sector)
 │   ├── search_grid.py             # Bayesian Search & Rescue probability grid
 │   └── obstacle_avoidance.py      # 3D Artificial Potential Field reactive avoidance
 ├── telemetry_geotagging/
@@ -58,19 +65,22 @@ An autonomous, AI-driven UAV intelligence system designed to locate missing pers
 │   ├── drone_simulator.py         # Autonomous flight kinematics & mission orchestrator
 │   └── run_mission.py             # Main entry point to run mission or launch server
 ├── tests/                         # Pytest test suite (11 unit/integration tests)
+├── docs/                          # README preview visuals
 ├── requirements.txt               # Dependencies
-├── mission_summary.json           # Output incident log from latest mission
-└── PROJECT_PLAN.md                # System design blueprint
+└── mission_summary.json           # Sample incident log output from simulation run
 ```
 
 ---
 
 ## Getting Started
 
-### 1. Activate Environment
+### 1. Clone & Install
 ```bash
-cd ~/Desktop/drone
+git clone https://github.com/anushka-n2204/AeroRescue-AI.git
+cd AeroRescue-AI
+python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ### 2. Run All Unit & Integration Tests
